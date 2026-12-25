@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Regex Playground — test, explain and replace</title>
+<meta name="description" content="Test JavaScript regular expressions with live highlighting, capture groups, a replace preview and a plain-English explanation. Ready patterns for Gulf phone numbers, IBANs, Arabic and Malayalam text.">
+<link rel="stylesheet" href="styles.css"></head>
+<body>
+<header class="top"><h1>Regex Playground</h1><p>Test, understand and replace with JavaScript regular expressions</p></header>
+<main>
+<section class="card">
+  <div class="pat"><span>/</span><input id="pattern" aria-label="Pattern" spellcheck="false" autocomplete="off"><span>/</span><input id="flags" aria-label="Flags" value="g" spellcheck="false"></div>
+  <div class="row">
+    <label class="field">Ready patterns<select id="lib"><option value="">Choose…</option></select></label>
+    <span class="note">Flags: g all, i ignore case, m multi-line, s dot matches new line, u Unicode, y sticky, d indices</span>
+  </div>
+  <p id="err" class="error" hidden></p>
+  <label class="field">Test text<textarea id="text" spellcheck="false"></textarea></label>
+  <p class="note" id="count" aria-live="polite"></p>
+  <div class="hl" id="hl" aria-label="Highlighted matches"></div>
+</section>
+<section class="card"><h2>Matches</h2><div id="tableBox"></div></section>
+<section class="card">
+  <h2>Replace</h2>
+  <label class="field">Replace with ($1, $&lt;name&gt;, $&amp;)<input id="repl" class="mono" spellcheck="false"></label>
+  <div class="hl" id="replOut"></div>
+  <button id="copyRepl" type="button">Copy result</button>
+</section>
+<section class="card ex"><h2>What the pattern means</h2><ol id="explain"></ol></section>
+</main>
+<footer class="note">Built by Faijas Thacharakkal · <a href="https://github.com/itsmefaijas/regex-playground">Source on GitHub</a> · MIT</footer>
+<script src="regex.js"></script><script src="app.js"></script>
+</body></html>

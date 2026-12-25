@@ -1,0 +1,1 @@
+{ "name": "regex-playground", "version": "1.0.0", "private": true, "description": "Regex tester with highlighting, groups, replace preview and explainer", "scripts": { "test": "node --test" }, "author": "Faijas Thacharakkal", "license": "MIT" }
