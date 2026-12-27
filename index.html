@@ -21,7 +21,9 @@
     <label class="field">Ready patterns<select id="lib"><option value="">Choose…</option></select></label>
     <span class="note">Flags: g all, i ignore case, m multi-line, s dot matches new line, u Unicode, y sticky, d indices</span>
   </div>
+  <div class="row flagbox" id="flagBox" aria-label="Flags"></div>
   <p id="err" class="error" hidden></p>
+  <ul class="warn" id="lint"></ul>
   <label class="field">Test text<textarea id="text" spellcheck="false"></textarea></label>
   <p class="note" id="count" aria-live="polite"></p>
   <div class="hl" id="hl" aria-label="Highlighted matches"></div>
@@ -31,7 +33,29 @@
   <h2>Replace</h2>
   <label class="field">Replace with ($1, $&lt;name&gt;, $&amp;)<input id="repl" class="mono" spellcheck="false"></label>
   <div class="hl" id="replOut"></div>
-  <button id="copyRepl" type="button">Copy result</button>
+  <div class="row"><button id="copyRepl" type="button">Copy result</button><button id="share" type="button">Copy share link</button></div>
+  <p class="note" id="shareMsg" aria-live="polite"></p>
+</section>
+<section class="card">
+  <h2>Split</h2>
+  <p class="note">The test text split wherever the pattern matches, like <code>text.split(re)</code>.</p>
+  <ol class="parts" id="parts"></ol>
+</section>
+<section class="card">
+  <h2>Line tests</h2>
+  <p class="note">One example per line. Use ^ and $ to check whole lines.</p>
+  <div class="cols">
+    <label class="field">Should match<textarea id="must" spellcheck="false" placeholder="91234567"></textarea></label>
+    <label class="field">Should not match<textarea id="mustNot" spellcheck="false" placeholder="1234"></textarea></label>
+  </div>
+  <p id="testSum" aria-live="polite"></p>
+  <ul class="tests" id="tests"></ul>
+</section>
+<section class="card">
+  <h2>Use it in code</h2>
+  <div class="row"><label class="field">Language<select id="lang"><option value="js">JavaScript</option><option value="python">Python</option><option value="php">PHP</option><option value="java">Java</option><option value="csharp">C#</option></select></label><button id="copyCode" type="button">Copy code</button></div>
+  <pre class="hl" id="code"></pre>
+  <p class="note">Other languages differ in small ways (for example look-behind and Unicode classes). Test the code there too.</p>
 </section>
 <section class="card ex"><h2>What the pattern means</h2><ol id="explain"></ol></section>
 </main>

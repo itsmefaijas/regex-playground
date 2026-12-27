@@ -97,7 +97,81 @@
     { name: 'Arabic letters', pattern: '[\\u0600-\\u06FF]+', flags: 'g' },
     { name: 'Malayalam letters', pattern: '[\\u0D00-\\u0D7F]+', flags: 'g' },
     { name: 'Hex colour', pattern: '#(?:[0-9a-fA-F]{3}){1,2}\\b', flags: 'g' },
+    { name: 'Emirates ID (784-yyyy-nnnnnnn-n)', pattern: '\\b784-?\\d{4}-?\\d{7}-?\\d\\b', flags: 'g' },
+    { name: 'India PIN code', pattern: '\\b[1-9]\\d{2}\\s?\\d{3}\\b', flags: 'g' },
+    { name: 'Time 24h (hh:mm)', pattern: '\\b([01]\\d|2[0-3]):[0-5]\\d\\b', flags: 'g' },
+    { name: 'Amount with 2 or 3 decimals', pattern: '\\b\\d{1,3}(?:,\\d{3})*\\.\\d{2,3}\\b', flags: 'g' },
+    { name: 'Duplicate words', pattern: '\\b(\\w+)\\s+\\1\\b', flags: 'gi' },
     { name: 'IPv4 address', pattern: '\\b(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\b', flags: 'g' }
   ];
-  return { compile: compile, matches: matches, segments: segments, replace: replace, explain: explain, LIBRARY: LIBRARY };
+
+  /** Lines that must match and lines that must not: [{ line, want, got, pass }]. A line passes when the pattern matches it anywhere (whole line with anchors). */
+  function testLines(pattern, flags, must, mustNot) {
+    var c = compile(pattern, String(flags || '').replace(/[gy]/g, '')); if (!c.ok) return c;
+    function lines(t) { return String(t || '').split(/\r?\n/).filter(function (x) { return x !== ''; }); }
+    var out = [];
+    lines(must).forEach(function (l) { var g = c.re.test(l); out.push({ line: l, want: true, got: g, pass: g }); });
+    lines(mustNot).forEach(function (l) { var g = c.re.test(l); out.push({ line: l, want: false, got: g, pass: !g }); });
+    return { ok: true, results: out, passed: out.filter(function (x) { return x.pass; }).length, total: out.length };
+  }
+
+  /** Warnings about patterns that often go wrong. */
+  function lint(pattern) {
+    var p = String(pattern), w = [];
+    if (/\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)[+*{]/.test(p)) w.push('A repeated group holds a repeat, like (a+)+. On text that almost matches this can take a very long time.');
+    if (/\[[^\]]*A-z[^\]]*\]/.test(p)) w.push('[A-z] also matches [ \\ ] ^ _ and the backtick. Use [A-Za-z].');
+    if (/(^|[^\\])\|\||^\||[^\\]\|$|\(\||\|\)/.test(p)) w.push('An empty alternative (|| or a | at an edge) matches empty text everywhere.');
+    if (/^\.\*/.test(p) || /[^\\]\.\*$/.test(p)) w.push('A leading or trailing .* is usually not needed; matching already searches the whole text.');
+    if (/[a-z0-9]\.(com|org|net|in|om|ae)\b/i.test(p)) w.push('An unescaped dot matches any character. Write \\. for a real dot.');
+    return w;
+  }
+
+  /** The same pattern as code in other languages. */
+  function snippet(lang, pattern, flags) {
+    var f = String(flags || ''), g = f.indexOf('g') >= 0;
+    var js = '/' + pattern.replace(/\//g, '\\/') + '/' + f;
+    switch (lang) {
+      case 'js': return 'const re = ' + js + ';\nconst found = ' + (g ? '[...text.matchAll(re)].map(m => m[0])' : 'text.match(re)') + ';';
+      case 'python': {
+        var pf = [f.indexOf('i') >= 0 && 're.IGNORECASE', f.indexOf('m') >= 0 && 're.MULTILINE', f.indexOf('s') >= 0 && 're.DOTALL'].filter(Boolean);
+        var py = pattern.replace(/\(\?<([A-Za-z_]\w*)>/g, '(?P<$1>').replace(/\\k<([A-Za-z_]\w*)>/g, '(?P=$1)');
+        var q = py.indexOf("'''") < 0 && !/\\$/.test(py) ? "r'''" + py + "'''" : JSON.stringify(py);
+        return 'import re\n\npattern = re.compile(' + q + (pf.length ? ', ' + pf.join(' | ') : '') + ')\nfound = ' + (g ? '[m.group(0) for m in pattern.finditer(text)]' : 'pattern.search(text)');
+      }
+      case 'php': {
+        var pm = f.replace(/[gyd]/g, '').replace('v', 'u');
+        return "$pattern = '/" + pattern.replace(/\//g, '\\/').replace(/'/g, "\\'") + '/' + pm + "';\n" + (g ? 'preg_match_all($pattern, $text, $found);' : 'preg_match($pattern, $text, $found);');
+      }
+      case 'java': {
+        var jf = [f.indexOf('i') >= 0 && 'Pattern.CASE_INSENSITIVE', f.indexOf('m') >= 0 && 'Pattern.MULTILINE', f.indexOf('s') >= 0 && 'Pattern.DOTALL', f.indexOf('u') >= 0 && 'Pattern.UNICODE_CHARACTER_CLASS'].filter(Boolean);
+        return 'Pattern pattern = Pattern.compile(' + JSON.stringify(pattern) + (jf.length ? ', ' + jf.join(' | ') : '') + ');\nMatcher m = pattern.matcher(text);\nwhile (m.find()) {\n  System.out.println(m.group());\n}';
+      }
+      case 'csharp': {
+        var cf = [f.indexOf('i') >= 0 && 'RegexOptions.IgnoreCase', f.indexOf('m') >= 0 && 'RegexOptions.Multiline', f.indexOf('s') >= 0 && 'RegexOptions.Singleline'].filter(Boolean);
+        return 'var re = new Regex(@"' + pattern.replace(/"/g, '""') + '"' + (cf.length ? ', ' + cf.join(' | ') : '') + ');\nforeach (Match m in re.Matches(text)) Console.WriteLine(m.Value);';
+      }
+      default: return js;
+    }
+  }
+
+  /** Pack and unpack the playground state for a share link (#...). */
+  function encodeState(st) {
+    var json = JSON.stringify({ p: st.pattern, f: st.flags, t: st.text, r: st.repl });
+    var b = typeof btoa === 'function' ? btoa(unescape(encodeURIComponent(json))) : Buffer.from(json, 'utf8').toString('base64');
+    return b.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function decodeState(hash) {
+    try {
+      var b = String(hash || '').replace(/^#/, '').replace(/-/g, '+').replace(/_/g, '/');
+      while (b.length % 4) b += '=';
+      var json = typeof atob === 'function' ? decodeURIComponent(escape(atob(b))) : Buffer.from(b, 'base64').toString('utf8');
+      var o = JSON.parse(json); if (!o || typeof o.p !== 'string') return null;
+      return { pattern: o.p, flags: String(o.f || '').replace(/[^dgimsuvy]/g, ''), text: String(o.t || ''), repl: String(o.r || '') };
+    } catch (e) { return null; }
+  }
+
+  /** Text split by the pattern, like String.split. */
+  function split(pattern, flags, text) { var c = compile(pattern, flags); if (!c.ok) return c; return { ok: true, parts: String(text).split(c.re) }; }
+
+  return { testLines: testLines, lint: lint, snippet: snippet, encodeState: encodeState, decodeState: decodeState, split: split, compile: compile, matches: matches, segments: segments, replace: replace, explain: explain, LIBRARY: LIBRARY };
 });

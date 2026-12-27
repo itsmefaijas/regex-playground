@@ -40,3 +40,37 @@ test('library patterns', () => {
   assert.deepEqual(m('Hashtag (any language)', '#oman #ഓണം'), ['#oman', '#ഓണം']);
   for (const l of R.LIBRARY) assert.ok(R.compile(l.pattern, l.flags).ok, l.name);
 });
+
+test('line tests', () => {
+  const r = R.testLines('^[79]\\d{7}$', 'g', '91234567\n72345678\n', '12345678\n9123456');
+  assert.equal(r.total, 4); assert.equal(r.passed, 4);
+  const bad = R.testLines('\\d+', '', 'abc', '42');
+  assert.equal(bad.passed, 0); assert.deepEqual(bad.results.map(x => x.got), [false, true]);
+  assert.equal(R.testLines('(', '', 'a', '').ok, false);
+});
+
+test('lint warnings', () => {
+  assert.equal(R.lint('(a+)+$').length, 1);
+  assert.match(R.lint('[A-z]+')[0], /A-Za-z/);
+  assert.match(R.lint('a||b')[0], /empty alternative/);
+  assert.match(R.lint('example.com').join(' '), /unescaped dot/);
+  assert.deepEqual(R.lint('^\\d{4}$'), []);
+});
+
+test('code snippets', () => {
+  assert.equal(R.snippet('js', 'a/b', 'gi'), 'const re = /a\\/b/gi;\nconst found = [...text.matchAll(re)].map(m => m[0]);');
+  const py = R.snippet('python', '(?<y>\\d{4})-\\k<y>', 'im');
+  assert.match(py, /re\.compile\(r'''\(\?P<y>\\d\{4\}\)-\(\?P=y\)''', re\.IGNORECASE \| re\.MULTILINE\)/);
+  assert.match(R.snippet('php', "it's", 'gu'), /\$pattern = '\/it\\'s\/u';\npreg_match_all/);
+  assert.match(R.snippet('java', '\\d+', 'i'), /Pattern\.compile\("\\\\d\+", Pattern\.CASE_INSENSITIVE\)/);
+  assert.match(R.snippet('csharp', 'say "hi"', ''), /new Regex\(@"say ""hi"""\)/);
+});
+
+test('share state and split', () => {
+  const st = { pattern: '\\d+', flags: 'gu', text: 'ഓണം 2027 #മലയാളം', repl: '[$&]' };
+  assert.deepEqual(R.decodeState('#' + R.encodeState(st)), st);
+  assert.equal(R.decodeState('#!!'), null);
+  assert.deepEqual(R.split('\\s*,\\s*', '', 'a , b,c').parts, ['a', 'b', 'c']);
+  assert.ok(R.LIBRARY.length >= 18);
+  assert.deepEqual(R.matches(R.LIBRARY.find(l => l.name.startsWith('Duplicate')).pattern, 'gi', 'the the cat').matches.map(m => m.text), ['the the']);
+});
