@@ -34,4 +34,4 @@ Serve the folder (for example `npx serve` or `python3 -m http.server`) so the We
 
 ## License
 
-MIT © Faijas Thacharakkal
+MIT © Faijas · AutoTechServe
